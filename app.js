@@ -7,8 +7,8 @@
   const DB_NAME = "poe2-map-tracker";
   const STORE_NAME = "settings";
   const REQUIRED_LOG_FILE = "Client.txt";
-  const STATE_VERSION = 12;
-  const DEFAULT_START_DATE = "2026-05-29";
+  const STATE_VERSION = 14;
+  const DEFAULT_START_DATE = "2026-12-11";
 
   const els = {
     nativePicker: document.getElementById("nativePicker"),
@@ -23,10 +23,12 @@
     startDate: document.getElementById("startDate"),
     characterName: document.getElementById("characterName"),
     watchStatus: document.getElementById("watchStatus"),
+    setupError: document.getElementById("setupError"),
     setupGuide: document.getElementById("setupGuide"),
     fileName: document.getElementById("fileName"),
     scanMeta: document.getElementById("scanMeta"),
     progressBar: document.getElementById("progressBar"),
+    conquerorsCount: document.getElementById("conquerorsCount"),
     mapCount: document.getElementById("mapCount"),
     anomalyCount: document.getElementById("anomalyCount"),
     citadelCount: document.getElementById("citadelCount"),
@@ -47,7 +49,8 @@
     filters: Array.from(document.querySelectorAll(".filter"))
   };
 
-  const wikiRows = window.POE2_LOCATION_DATA.maps.map(([name, type, biome, boss]) => ({
+  const wikiRows = window.POE2_LOCATION_DATA.maps.map(([name, type, biome, boss, ids]) => ({
+    ids,
     name,
     type,
     biome,
@@ -57,6 +60,15 @@
   }));
   const wikiByName = new Map(wikiRows.map((row) => [row.key, row]));
   const wikiByCodeName = new Map(wikiRows.map((row) => [row.codeKey, row]));
+  const exactNames = new Map(wikiRows.map(row => [row.name.toLowerCase(), row]));
+  const areasById = new Map();
+  for (const row of wikiRows) {
+    if (!row.ids) continue;
+    const variants = typeof row.ids === "string" ? { [row.ids]: "" } : row.ids;
+    for (const [id, biome] of Object.entries(variants)) {
+      areasById.set(id.toLowerCase(), biome ? { ...row, biome } : row);
+    }
+  }
   const HIDDEN_TYPES = new Set(["hideout", "town"]);
 
   let state = {
@@ -159,7 +171,7 @@
       });
       const file = await handle.getFile();
       if (!isClientLog(file)) {
-        els.watchStatus.textContent = "Select Client.txt";
+        els.setupError.hidden = false;
         return;
       }
       await saveHandle(handle);
@@ -175,7 +187,7 @@
     event.target.value = "";
     if (!file) return;
     if (!isClientLog(file)) {
-      els.watchStatus.textContent = "Select Client.txt";
+      els.setupError.hidden = false;
       return;
     }
     await deleteHandle();
@@ -188,6 +200,11 @@
     els.fallbackPicker.click();
   }
 
+  function restoredStartDate(saved) {
+    if ((saved.version || 0) < 14 && saved.startDate === "2026-05-29") return DEFAULT_START_DATE;
+    return saved.startDate || DEFAULT_START_DATE;
+  }
+
   async function restoreSavedState() {
     const saved = readLocalState();
     const savedLastSize = saved?.lastSize || 0;
@@ -197,7 +214,8 @@
       state.deaths = Array.isArray(saved.deaths) ? saved.deaths : collectRecordDeaths(state.records);
       state.realtime = saved.realtime !== false;
       state.statsExpanded = Boolean(saved.statsExpanded);
-      state.startDate = saved.startDate || DEFAULT_START_DATE;
+      state.startDate = restoredStartDate(saved);
+      state.deaths = state.deaths.filter(isOnOrAfterStartDate);
       state.characterName = normalizeCharacterName(saved.characterName);
       state.records = state.records.filter((record) => isOnOrAfterStartDate(record.time));
       recalculateRunCounts();
@@ -206,7 +224,8 @@
       state.fileName = saved.fileName || "";
     }
 
-    const handle = await readHandle();
+    els.startDate.value = state.startDate;
+    const handle = await readHandle().catch(() => null);
     if (!handle) return;
 
     state.fileHandle = handle;
@@ -544,7 +563,7 @@
         delete record.runCount;
         continue;
       }
-      const key = locationKey(record);
+      const key = `${record.type}:${locationKey(record)}`;
       const nextCount = (counts.get(key) || 0) + 1;
       record.runCount = nextCount;
       counts.set(key, nextCount);
@@ -568,15 +587,17 @@
   }
 
   function isTimedRun(record) {
-    return record.type === "map" || record.type === "anomaly" || record.type === "citadel" || record.type === "expedition" || record.type === "boss" || record.type === "special";
+    return record.type === "conquerors" || record.type === "map" || record.type === "anomaly" || record.type === "citadel" || record.type === "expedition" || record.type === "boss" || record.type === "special";
   }
 
   function classify(name, code) {
-    const found = wikiByName.get(normalize(name));
-    if (found) return { type: found.type, biome: found.biome, boss: found.boss, known: true };
-
-    const codeMatch = matchByCode(code);
-    if (codeMatch) return { type: codeMatch.type, biome: codeMatch.biome, boss: codeMatch.boss, known: true };
+    const area = areasById.get(String(code || "").toLowerCase());
+    const found = area || exactNames.get(String(name || "").trim().toLowerCase()) || wikiByName.get(normalize(name)) || matchByCode(code);
+    if (found) {
+      const meta = { type: found.type, biome: found.biome, boss: found.boss, known: true };
+      if (area && (!name || name === humanizeCode(code))) meta.name = area.name;
+      return meta;
+    }
 
     const hint = matchHint(name, code);
     if (hint) return { type: hint[1], biome: "", boss: "", known: false };
@@ -665,6 +686,7 @@
     const hasLog = Boolean(state.fileName || state.file || state.fileHandle);
     els.fileName.textContent = state.fileName || "No log loaded";
     els.setupGuide.hidden = hasLog;
+    els.setupError.hidden = true;
     els.summaryGrid.hidden = !hasLog;
     els.statsBand.hidden = !hasLog;
     els.workspace.hidden = !hasLog;
@@ -691,6 +713,7 @@
     const citadels = state.records.filter((record) => record.type === "citadel");
     const expeditions = state.records.filter((record) => record.type === "expedition");
     const bosses = state.records.filter((record) => record.type === "boss" || record.type === "special");
+    els.conquerorsCount.textContent = state.records.filter(record => record.type === "conquerors").length;
     els.mapCount.textContent = maps.length;
     els.anomalyCount.textContent = anomalies.length;
     els.citadelCount.textContent = citadels.length;
@@ -877,6 +900,7 @@
   function typeLabel(type) {
     return {
       map: "Map",
+      conquerors: "Conquerors",
       anomaly: "Anomaly",
       citadel: "Citadel",
       expedition: "Expedition",
@@ -914,12 +938,13 @@
 
   function matchByCode(code) {
     if (!code) return null;
+    if (/^Conquerors_/i.test(code)) return null;
     const candidates = codeCandidates(code);
     for (const candidate of candidates) {
       const found = wikiByCodeName.get(candidate);
       if (found) return found;
     }
-    return wikiRows.find((row) => candidates.some((candidate) => candidate.includes(row.codeKey) || row.codeKey.includes(candidate))) || null;
+    return null;
   }
 
   function codeCandidates(code) {

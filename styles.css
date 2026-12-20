@@ -85,7 +85,6 @@ button {
 }
 
 .control-band,
-.setup-guide,
 .workspace,
 .stats-band,
 .summary-grid article {
@@ -94,110 +93,57 @@ button {
   border-radius: 8px;
 }
 
-.setup-guide {
+.app-shell:has(.setup-mode) {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
-  gap: 28px;
-  margin-bottom: 16px;
-  padding: 28px;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: 100svh;
   position: relative;
-  overflow: hidden;
+  isolation: isolate;
+  padding: 32px 16px;
 }
 
-.setup-guide[hidden] {
-  display: none;
-}
-
-.setup-guide::before {
+.app-shell:has(.setup-mode)::before {
   content: "";
   position: absolute;
   inset: 0;
-  border-top: 3px solid var(--accent);
+  z-index: -1;
+  background: linear-gradient(#10130f55, #10130f88 55%, #10130fe6),
+    url("./tracker-preview.png") center top / max(100%, 1000px) auto no-repeat;
   pointer-events: none;
 }
 
-.setup-copy {
-  position: relative;
-  z-index: 1;
+.app-shell:has(.setup-mode) .topbar,
+.control-band:not(.setup-mode) .setup-note {
+  display: none;
 }
 
-.setup-kicker {
-  margin: 0 0 10px;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: uppercase;
-}
-
-.setup-guide h2 {
-  max-width: 720px;
-  font-size: clamp(24px, 4vw, 38px);
-  line-height: 1.08;
-}
-
-.setup-guide p {
-  max-width: 780px;
-  margin: 14px 0 0;
+.setup-guide p,
+.setup-note {
   color: var(--muted);
-  font-size: 16px;
-  line-height: 1.55;
-}
-
-.setup-steps {
-  position: relative;
-  z-index: 1;
   margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 14px;
+  line-height: 1.5;
 }
 
-.setup-steps li {
-  position: relative;
-  min-height: 34px;
-  padding-left: 46px;
-  min-width: 0;
+.setup-guide .setup-kicker {
+  color: var(--accent);
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: .14em;
+  font-weight: 700;
 }
 
-.setup-steps li::before {
-  counter-increment: setup-step;
-  content: counter(setup-step);
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent);
-  color: #171309;
-  font-weight: 800;
+.setup-guide h1 {
+  margin: 6px 0 12px;
+  font-size: clamp(32px, 5vw, 42px);
 }
 
-.setup-steps {
-  counter-reset: setup-step;
+.setup-note {
+  font-size: 13px;
 }
 
-.setup-steps strong,
-.setup-steps span {
-  display: block;
-}
-
-.setup-steps strong {
+.setup-mode strong {
   color: var(--text);
-  line-height: 1.2;
-}
-
-.setup-steps span {
-  margin-top: 4px;
-  color: var(--muted);
-  font-size: 14px;
-  line-height: 1.4;
 }
 
 .control-band {
@@ -208,19 +154,29 @@ button {
 }
 
 .control-band.setup-mode {
-  grid-template-columns: 1fr;
-  max-width: 760px;
-  margin: 0 auto;
-  padding: 20px 20px 34px;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 590px);
+  padding: clamp(20px, 4vw, 36px);
+  border-top: 3px solid var(--accent);
+  box-shadow: 0 16px 80px 24px #0009;
+  text-align: center;
+  gap: 20px;
 }
 
-.control-band.setup-mode .file-panel {
+.setup-mode .file-panel {
   justify-content: center;
 }
 
-.control-band.setup-mode .date-field,
-.control-band.setup-mode .primary-button {
-  min-height: 48px;
+.setup-mode .date-field,
+.setup-mode button {
+  min-height: 46px;
+}
+
+@media (max-width: 610px) {
+  .setup-mode .date-field {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 .file-panel {
@@ -234,17 +190,6 @@ button {
   position: relative;
   display: inline-flex;
   align-items: center;
-}
-
-.fallback-control small {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 50%;
-  transform: translateX(-50%);
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1;
-  white-space: nowrap;
 }
 
 button {
@@ -332,7 +277,7 @@ button:hover {
 
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
   gap: 14px;
   margin: 16px 0;
 }
@@ -612,6 +557,10 @@ td small {
   background: var(--ok);
 }
 
+.type-conquerors {
+  background: #edb766;
+}
+
 .type-anomaly {
   background: #b99cff;
 }
@@ -656,7 +605,6 @@ td small {
   }
 
   .topbar,
-  .setup-guide,
   .control-band,
   .workspace {
     grid-template-columns: 1fr;
